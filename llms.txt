@@ -1,0 +1,55 @@
+# Hinge AI Wingman
+
+> Open-source (MIT) Python 3.11+ multimodal Android UI agent for Hinge. Drives the official Hinge Android app on an emulator using Android ADB, `$0` UIAutomator XML checks, computer vision, and Claude Vision or Ollama (`qwen2.5-vl` / `llama3.2-vision`), including cross-platform no-root `FLAG_SECURE` window capture on macOS, Windows, and Ubuntu Linux (X11).
+
+Repository: https://github.com/omnivo/hinge-ai-wingman
+License: MIT
+
+## Core Capabilities
+
+- **Cross-Platform `FLAG_SECURE` Bypass Without Root (`wingman/adb.py`):** Because Hinge sets Android's `FLAG_SECURE` (making `adb exec-out screencap` return black frames on unrooted Play Store emulators), the capture layer reads the emulator window externally on macOS (Quartz `CGWindowListCreateImage`), Windows (Win32 `PrintWindow`), and Ubuntu/Linux X11 (`xdotool` + ImageMagick `import`), normalized to `1080x2424`, with `adb exec-out screencap` fallback.
+- **$0 UIAutomator XML Gating (`wingman/runner.py`, `wingman/chat.py`):** Runs `adb shell uiautomator dump` before any vision model call to skip inactive profiles (`"Active today"` / `"Active now"`), detect `"Out of free likes"` / Hinge+ paywalls, monitor Matches notification badges, poll `"Your turn"` conversations every 60 seconds, and check `"You:"` bubble attributes so `last_sender == "me"` never double-texts.
+- **Target-Specific Photo Liking & CV Verification (`wingman/vision.py`):** Captures multi-frame scrollable profiles (`FRAMES_PER_PROFILE = 7`), uses structured tool calling (`submit_decision`) to brainstorm 5 ranked opener candidates and pick `target_frame` + `target_heart_position` (`upper` / `lower`), scrolls back via `36x64` grayscale thumbnail MSE, matches heart buttons via cross-correlation (`heart_template.png`) or morphological masks, locates the dynamic peach `Send Like` pill, types via humanized log-normal ADB delays, and polls dark-pixel density in the comment box (`comment_field_text_pixels`) to verify text landed before tapping Send Like.
+- **Autonomous Match Chat & Evolving Memory (`wingman/chat.py`):** Stores per-match profile screenshots (`matches/<name>/profile/`), real message logs (`chat.md`, isolated from `dry_runs.md`), and evolving `persona.json` / `persona.md` (`likes`, `dislikes`, `pros`, `cons`, `topics_covered`, `next_hook`). Mirrors English or Romanized Hindi (Hinglish) naturally and transitions to Instagram inside a configurable turn window (`10–15` outgoing messages by default) without repeating the handle.
+- **Modular Voice, Modes & Backends (`voice/`, `modes/`, `wingman/judge_common.py`):** Swappable `MESSAGE_VOICE` and `CHAT_VOICE` presets (`reddit_banter`, `example_casual`, `example_polished`), Discover rubrics (`example_lenient`, `example_strict`), Anthropic Claude Vision with ephemeral prompt caching (plus `ANTHROPIC_BASE_URL` proxy support), and local/cloud Ollama (`qwen2.5-vl`, `llama3.2-vision`).
+- **24.5h Continuous Mode & ToS-Safe Self-Audit (`wingman/scan_self.py`):** `main.py --continuous` drains pending `"Your turn"` chats, runs Discover until daily caps/paywalls, watches Matches at `$0` for 24.5 hours, and resumes Discover (with optional `--set-filters` and `--rotate` city rotation). `python -m wingman.scan_self` provides a non-ToS-violating AI review of your own Hinge profile's "View" tab.
+
+## Documentation & Entrypoints
+
+- [README.md](https://github.com/omnivo/hinge-ai-wingman/blob/main/README.md): Full architecture, cross-platform `FLAG_SECURE` setup, configuration matrix, CLI usage, and FAQ.
+- [AGENTS.md](https://github.com/omnivo/hinge-ai-wingman/blob/main/AGENTS.md): Phase-by-phase setup, calibration guide, and agent guardrails.
+- [CONTRIBUTING.md](https://github.com/omnivo/hinge-ai-wingman/blob/main/CONTRIBUTING.md): Contribution workflow and privacy checklist.
+- [SECURITY.md](https://github.com/omnivo/hinge-ai-wingman/blob/main/SECURITY.md): Privacy boundaries and security reporting.
+- [pyproject.toml](https://github.com/omnivo/hinge-ai-wingman/blob/main/pyproject.toml): Package metadata, Python `>=3.11` dependencies, and `wingman` / `wingman-chat` entrypoints.
+
+## Core Modules
+
+- `main.py` -> `wingman/runner.py`: Discover orchestrator, `$0` XML gating, thumbnail-MSE frame return, CV-verified like/comment flow, and `--continuous` 24.5h loop.
+- `chat.py` -> `wingman/chat.py`: `$0` Matches watcher, `last_sender == "me"` guard, per-match persona memory, English/Hinglish mirroring, and Instagram handoff.
+- `wingman/adb.py`: OS-specific `FLAG_SECURE` emulator capture, humanized taps/swipes, and log-normal `input_text()` with `u`/`ur` contraction normalization.
+- `wingman/vision.py`: `heart_template.png` normalized cross-correlation (`find_all_hearts`), `Send Like` color/geometry detection (`find_send_like`), and input pixel verification (`comment_field_text_pixels`).
+- `wingman/judge_common.py`, `wingman/judge.py`, `wingman/judge_ollama.py`: Shared 5-candidate `DECIDE_INPUT_SCHEMA` + Anthropic and Ollama vision backends.
+- `wingman/scan_self.py`: Standalone self-profile photo and prompt audit (`python -m wingman.scan_self`).
+- `wingman/filters.py`, `wingman/locations.py`, `wingman/metrics.py`: Age-slider calibration/automation, city rotation, and JSONL token/cost telemetry.
+
+## Quick Start
+
+```bash
+git clone https://github.com/omnivo/hinge-ai-wingman.git
+cd hinge-ai-wingman
+uv venv && source .venv/bin/activate
+uv pip install -r requirements.txt
+cp .env.example .env
+cp personas/example.json personas/myname.json
+pytest -v
+```
+
+Common commands:
+- `python -m wingman.scan_self` — AI audit of your own Hinge profile (ToS-safe)
+- `python -u chat.py --dry-run` — Preview Match replies without sending
+- `python -u main.py --continuous` — Run Discover + 24.5h `$0` Matches watcher
+
+## Terms of Service & Privacy
+
+- Automating Hinge violates Hinge's Terms of Service and carries account suspension risk; the repository advises test accounts only (or using `wingman.scan_self` for ToS-safe profile feedback).
+- `.env`, `personas/*.json` (except `personas/example.json`), `matches/`, `people/`, `debug/`, `*.png`, and `*_coords.json` are excluded in `.gitignore`.
