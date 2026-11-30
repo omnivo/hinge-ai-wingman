@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest a new voice preset, OS improvement, vision detector, or workflow feature
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What workflow or limitation would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how it should work (CLI flag, voice preset, vision helper, etc.).
+    validations:
+      required: true

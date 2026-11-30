@@ -1,0 +1,43 @@
+# Secrets & personal personas
+.env
+personas/*.json
+!personas/example.json
+
+# Calibrated coordinate files (per-device, never commit real values)
+filter_coords.json
+location_coords.json
+matches_coords.json
+locations.json
+
+# Calibration captures from interactive coord mapping
+_cal/
+
+# Debug + screenshots — match data, decisions, captured frames
+debug/
+matches/
+people/
+screenshots/
+
+# Captured screenshots and ad-hoc state files
+_state.png
+_*.png
+*.png
+calibrate.png
+
+# ...but README brand art is intentional, not capture data — keep it tracked
+!docs/assets/*.png
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+.python-version
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

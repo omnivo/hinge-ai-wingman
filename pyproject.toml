@@ -1,0 +1,62 @@
+[project]
+name = "hinge-ai-wingman"
+version = "0.2.0"
+description = "Cross-platform Hinge automation bot, multimodal AI wingman, and autonomous match chat assistant powered by ADB, UIAutomator XML, Claude Vision, and Ollama"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+keywords = [
+    "hinge",
+    "hinge-bot",
+    "dating-app",
+    "ai-wingman",
+    "ai-agent",
+    "android-adb",
+    "uiautomator",
+    "claude-vision",
+    "ollama",
+    "computer-vision",
+    "automation",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "anthropic>=0.40.0",
+    "python-dotenv>=1.0.0",
+    "Pillow>=10.0.0",
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+    "pyobjc-framework-quartz>=13.0; sys_platform == 'darwin'",
+]
+
+[project.urls]
+Homepage = "https://github.com/omnivo/hinge-ai-wingman"
+Repository = "https://github.com/omnivo/hinge-ai-wingman"
+Issues = "https://github.com/omnivo/hinge-ai-wingman/issues"
+
+[project.optional-dependencies]
+ollama = [
+    "ollama>=0.4.0",
+]
+
+[project.scripts]
+wingman = "wingman.runner:main"
+wingman-chat = "wingman.chat:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

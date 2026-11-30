@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a crash, ADB capture error, UI selector drift, or chat logic bug
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste personal `.env` keys, private `personas/*.json` details, or unredacted match names/handles.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS
+        - Windows
+        - Ubuntu / Linux (X11)
+        - Ubuntu / Linux (Wayland)
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: LLM Backend
+      options:
+        - Anthropic / Claude API
+        - Custom ANTHROPIC_BASE_URL Proxy
+        - Ollama (Local / Cloud)
+    validations:
+      required: true
+  - type: input
+    id: resolution
+    attributes:
+      label: Emulator / Device Resolution & Android API
+      placeholder: "e.g. Pixel 9 API 34, 1080x2424"
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug, exact command run, and any logs (redact secrets/handles).
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I ran `pytest -v` and confirmed my environment is up to date.
+        - label: I confirmed no secrets or personal chat logs are included.

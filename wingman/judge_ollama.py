@@ -1,0 +1,177 @@
+"""Ollama backend for Hinge AI Wingman judging.
+
+Targets a vision-capable model running on either:
+  - Local Ollama  (`ollama serve` on your machine, default
+    `http://localhost:11434`)
+  - Ollama Cloud  (https://ollama.com — free tier available; set
+    `OLLAMA_HOST=https://ollama.com` and `OLLAMA_API_KEY=...`)
+
+The same JSON tool schema as the Anthropic backend is used (via
+`judge_common.DECIDE_INPUT_SCHEMA`), but Ollama's tool format is
+OpenAI-compatible so it gets wrapped differently.
+
+Honest tradeoff vs Anthropic: open vision models (`qwen2.5-vl`,
+`llama3.2-vision`) are noticeably less reliable at extracting structured
+output across a 7-frame profile, and the opener writing is weaker. Cost
+is the win — free if you self-host or stay inside Ollama Cloud's free
+tier.
+
+Set in config.py:
+  JUDGE_BACKEND = "ollama"
+  OLLAMA_MODEL  = "qwen2.5-vl"        # or "llama3.2-vision"
+  OLLAMA_HOST   = None                # default localhost; cloud:
+                                      # "https://ollama.com"
+
+Set in your .env (or shell):
+  OLLAMA_API_KEY=...   # required for Ollama Cloud, ignored locally
+"""
+
+import base64
+import json
+import os
+
+from wingman import config
+from wingman.judge_common import (
+    DECIDE_INPUT_SCHEMA,
+    Decision,
+    build_system_prompt,
+    enforce_premade_verbatim,
+)
+
+
+def _client():
+    try:
+        from ollama import Client
+    except ImportError as e:
+        raise RuntimeError(
+            "The `ollama` package isn't installed. Run "
+            "`pip install ollama` (or `uv pip install ollama>=0.4.0`)."
+        ) from e
+
+    host = getattr(config, "OLLAMA_HOST", None) or os.environ.get(
+        "OLLAMA_HOST", "http://localhost:11434"
+    )
+    kwargs = {"host": host}
+    api_key = os.environ.get("OLLAMA_API_KEY")
+    if api_key:
+        kwargs["headers"] = {"Authorization": f"Bearer {api_key}"}
+    return Client(**kwargs)
+
+
+def _tool_spec() -> dict:
+    """OpenAI-compatible tool envelope wrapping the shared schema."""
+    return {
+        "type": "function",
+        "function": {
+            "name": "submit_decision",
+            "description": "Submit a like/skip decision for this Hinge profile.",
+            "parameters": DECIDE_INPUT_SCHEMA,
+        },
+    }
+
+
+def _images_b64(frames: list[bytes]) -> list[str]:
+    return [base64.standard_b64encode(f).decode("utf-8") for f in frames]
+
+
+def _decision_from_args(args: dict, usage: dict) -> Decision:
+    """Build Decision from a tool-call argument dict, tolerating mild
+    schema drift (open models miss keys more often than Claude)."""
+    defaults = {
+        "name": "unknown",
+        "decision": "skip",
+        "confidence": "low",
+        "reasoning": "",
+        "message": "",
+        "skip_reason": "other",
+        "message_archetype": "empty",
+        "premade_id": "",
+        "prompt_referenced": "",
+    }
+    merged = {**defaults, **{k: v for k, v in args.items() if k in defaults}}
+    # Clamp enum-like fields to allowed values
+    if merged["decision"] not in ("like", "skip"):
+        merged["decision"] = "skip"
+    if merged["confidence"] not in ("low", "medium", "high"):
+        merged["confidence"] = "low"
+    return Decision(**merged, usage=usage)
+
+
+def judge(frames: list[bytes]) -> Decision:
+    """Given an ordered list of PNG frames of one profile, return a Decision."""
+    client = _client()
+    model = getattr(config, "OLLAMA_MODEL", "qwen2.5-vl")
+
+    user_text = (
+        f"Above are {len(frames)} screenshots of one Hinge profile, in order "
+        "from top to bottom. Decide whether to like or skip, and call the "
+        "submit_decision tool with the structured result."
+    )
+
+    response = client.chat(
+        model=model,
+        messages=[
+            {"role": "system", "content": build_system_prompt()},
+            {
+                "role": "user",
+                "content": user_text,
+                "images": _images_b64(frames),
+            },
+        ],
+        tools=[_tool_spec()],
+        # Hint Ollama toward JSON if it falls back to content output
+        # instead of a tool call.
+        options={"temperature": 0.2},
+    )
+
+    usage = {
+        "input_tokens": getattr(response, "prompt_eval_count", 0) or 0,
+        "output_tokens": getattr(response, "eval_count", 0) or 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+    }
+
+    message = response.get("message") if isinstance(response, dict) else response.message
+    tool_calls = (
+        message.get("tool_calls") if isinstance(message, dict)
+        else getattr(message, "tool_calls", None)
+    ) or []
+
+    for call in tool_calls:
+        fn = call["function"] if isinstance(call, dict) else call.function
+        name = fn["name"] if isinstance(fn, dict) else fn.name
+        args = fn["arguments"] if isinstance(fn, dict) else fn.arguments
+        if name != "submit_decision":
+            continue
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except json.JSONDecodeError:
+                args = {}
+        decision = _decision_from_args(args, usage)
+        enforce_premade_verbatim(decision)
+        return decision
+
+    # Fallback: some models return JSON in `content` instead of a tool call
+    content = (
+        message.get("content") if isinstance(message, dict)
+        else getattr(message, "content", "")
+    ) or ""
+    if content:
+        # Strip code fences / leading prose
+        start = content.find("{")
+        end = content.rfind("}")
+        if start >= 0 and end > start:
+            try:
+                data = json.loads(content[start : end + 1])
+                decision = _decision_from_args(data, usage)
+                enforce_premade_verbatim(decision)
+                return decision
+            except json.JSONDecodeError:
+                pass
+
+    raise RuntimeError(
+        f"Ollama ({model}) did not return a usable submit_decision call. "
+        f"Try a different OLLAMA_MODEL (e.g. 'qwen2.5-vl:7b' or "
+        f"'llama3.2-vision:11b') or check that the model is pulled."
+    )

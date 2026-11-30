@@ -1,0 +1,6 @@
+anthropic>=0.40.0
+python-dotenv>=1.0.0
+Pillow>=10.0.0
+numpy>=1.26.0
+scipy>=1.11.0
+pyobjc-framework-quartz>=13.0; sys_platform == "darwin"
