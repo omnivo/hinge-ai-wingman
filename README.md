@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/logo.svg" width="84" alt="Hinge AI Wingman logo" />
+
 # Hinge AI Wingman
 
 **Cross-platform Hinge automation bot, multimodal AI wingman, and autonomous match chat assistant powered by Android ADB, `$0` UIAutomator XML checks, Claude Vision, and Ollama.**
