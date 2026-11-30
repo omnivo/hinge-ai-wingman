@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+
+  <title>Hinge AI Wingman — Open-Source Android ADB + Vision Agent</title>
+  <meta name="description" content="Cross-platform Python 3.11+ Android ADB + Vision agent that drives the official Hinge app with no-root FLAG_SECURE capture, $0 UIAutomator XML gating, CV heart targeting, and Claude Vision or Ollama.">
+  <meta name="keywords" content="hinge ai wingman, android adb automation, bypass FLAG_SECURE without root, uiautomator xml agent, claude vision, ollama qwen2.5-vl, computer vision, open source">
+  <link rel="canonical" href="https://omnivo.github.io/hinge-ai-wingman/">
+  <link rel="icon" type="image/svg+xml" href="docs/assets/logo.svg">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="LLM-friendly project summary">
+
+  <!-- Open Graph / Social Card -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hinge AI Wingman">
+  <meta property="og:title" content="Hinge AI Wingman — Open-Source Android ADB + Vision Agent">
+  <meta property="og:description" content="No-root FLAG_SECURE capture (macOS, Windows, Linux X11), $0 UIAutomator XML gating, CV heart targeting, and Claude Vision or local Ollama.">
+  <meta property="og:url" content="https://omnivo.github.io/hinge-ai-wingman/">
+  <meta property="og:image" content="https://omnivo.github.io/hinge-ai-wingman/docs/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Hinge AI Wingman architecture overview card">
+
+  <!-- X / Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Hinge AI Wingman — Open-Source Android ADB + Vision Agent">
+  <meta name="twitter:description" content="Drives the official Hinge Android app with no-root FLAG_SECURE capture, $0 UIAutomator XML gating, CV heart targeting, and Claude Vision or Ollama.">
+  <meta name="twitter:image" content="https://omnivo.github.io/hinge-ai-wingman/docs/assets/social-preview.png">
+
+  <!-- Structured Data (GEO / Search Rich Results) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Hinge AI Wingman",
+        "alternateName": "hinge-ai-wingman",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS, Windows, Linux",
+        "programmingLanguage": "Python",
+        "license": "https://opensource.org/licenses/MIT",
+        "url": "https://omnivo.github.io/hinge-ai-wingman/",
+        "codeRepository": "https://github.com/omnivo/hinge-ai-wingman",
+        "softwareVersion": "0.2.0",
+        "description": "Cross-platform multimodal Android ADB and Vision agent for Hinge with no-root FLAG_SECURE window capture, $0 UIAutomator XML gating, computer-vision heart targeting, and Claude Vision or Ollama backends."
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does Hinge AI Wingman bypass Android FLAG_SECURE without root?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "wingman/adb.py captures the desktop Android emulator window externally via macOS Quartz CGWindowListCreateImage, Windows Win32 PrintWindow, or Linux X11 xdotool plus ImageMagick import, normalizing frames to 1080x2424 with adb exec-out screencap fallback."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does it avoid wasting vision tokens on inactive screens?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Before calling Claude Vision or Ollama, adb shell uiautomator dump performs $0 XML checks to skip profiles lacking Active today/now, detect Hinge+ or out-of-likes paywalls, poll Matches notification badges, and verify last_sender != me so it never double-texts."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can it run offline with local models like Ollama?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Setting JUDGE_BACKEND to ollama in config routes multi-frame profile judging through wingman/judge_ollama.py using qwen2.5-vl or llama3.2-vision on local or cloud Ollama."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is there a Terms-of-Service-safe way to use it?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Automating Hinge swipes violates Hinge's Terms of Service and is advised for test accounts only. The repository includes python -m wingman.scan_self, a standalone profile coach that reviews your own View tab and outputs photo and prompt improvements without automating likes."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    @layer reset, base, components, utilities;
+
+    :root {
+      --bg-light: #f6f8fb;
+      --bg-dark: #090c12;
+      --surface-light: #ffffff;
+      --surface-dark: #101521;
+      --surface-alt-light: #eef2f8;
+      --surface-alt-dark: #161d2e;
+      --border-light: #d7dfec;
+      --border-dark: #253047;
+      --text-light: #0f172a;
+      --text-dark: #f1f5f9;
+      --muted-light: #475569;
+      --muted-dark: #94a3b8;
+      --accent-light: #0f766e;
+      --accent-dark: #4fd1c5;
+      --accent-ink-light: #ffffff;
+      --accent-ink-dark: #062825;
+      --warn-bg-light: #fff7ed;
+      --warn-bg-dark: #24190c;
+      --warn-border-light: #fdba74;
+      --warn-border-dark: #9a5b13;
+      --warn-text-light: #9a3412;
+      --warn-text-dark: #fbd38d;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --accent-ink: var(--accent-ink-light);
+      --warn-bg: var(--warn-bg-light);
+      --warn-border: var(--warn-border-light);
+      --warn-text: var(--warn-text-light);
+
+      --code-bg: #0c1018;
+      --code-border: #232d42;
+      --code-text: #e2e8f0;
+      --code-accent: #5eead4;
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --max-w: 1120px;
+
+      color-scheme: light dark;
+      accent-color: var(--accent);
+      scrollbar-color: var(--border) var(--bg);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --accent-ink: var(--accent-ink-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --warn-border: var(--warn-border-dark);
+        --warn-text: var(--warn-text-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --warn-border: light-dark(var(--warn-border-light), var(--warn-border-dark));
+        --warn-text: light-dark(var(--warn-text-light), var(--warn-text-dark));
+      }
+    }
+
+    @layer reset {
+      html {
+        box-sizing: border-box;
+        scroll-behavior: smooth;
+      }
+      body, h1, h2, h3, p, ul, ol, pre, figure, blockquote {
+        margin: 0;
+      }
+      ul, ol {
+        padding-inline-start: 1.25rem;
+      }
+    }
+
+    @layer base {
+      body {
+        font-family: var(--font-sans);
+        background-color: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 3px;
+      }
+
+      :where(a:any-link, button, summary, [tabindex="0"]):focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      code, pre {
+        font-family: var(--font-mono);
+        font-size: 0.9rem;
+      }
+
+      :not(pre) > code {
+        background-color: var(--surface-alt);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 0.12em 0.42em;
+      }
+
+      pre {
+        color-scheme: dark;
+        background-color: var(--code-bg);
+        color: var(--code-text);
+        border: 1px solid var(--code-border);
+        border-radius: var(--radius-md);
+        padding: 1.1rem 1.25rem;
+        overflow-x: auto;
+        line-height: 1.55;
+      }
+    }
+
+    @layer components {
+      .container {
+        max-inline-size: var(--max-w);
+        margin-inline: auto;
+        padding-inline: 1.25rem;
+      }
+
+      .skip-link:focus {
+        position: fixed;
+        inset-block-start: 0.75rem;
+        inset-inline-start: 0.75rem;
+        z-index: 100;
+        background: var(--accent);
+        color: var(--accent-ink);
+        padding: 0.6rem 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .site-header {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 50;
+        background-color: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(12px);
+        border-block-end: 1px solid var(--border);
+      }
+
+      .nav-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        min-block-size: 68px;
+        flex-wrap: wrap;
+        padding-block: 0.5rem;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        text-decoration: none;
+        color: var(--text);
+        font-weight: 700;
+        font-size: 1.05rem;
+        letter-spacing: -0.01em;
+      }
+
+      .brand img {
+        border-radius: 10px;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+        list-style: none;
+        padding: 0;
+        flex-wrap: wrap;
+      }
+
+      .nav-links a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 0.94rem;
+        font-weight: 500;
+        min-block-size: 36px;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .nav-links a:hover {
+        color: var(--text);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-block-size: 44px;
+        padding: 0.6rem 1.15rem;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.95rem;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background-color: var(--surface);
+        color: var(--text);
+        transition: background-color 0.16s ease, border-color 0.16s ease;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .btn {
+          transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+        }
+        .btn:hover:not(:disabled) {
+          transform: translateY(-1px);
+        }
+      }
+
+      .btn-primary {
+        background-color: var(--accent);
+        color: var(--accent-ink);
+        border-color: transparent;
+      }
+
+      .btn:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+
+      .hero {
+        padding-block: 4rem 3rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+        gap: 2.5rem;
+        align-items: center;
+      }
+
+      @media (max-width: 900px) {
+        .hero {
+          grid-template-columns: 1fr;
+          padding-block: 2.5rem 2rem;
+        }
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.32rem 0.78rem;
+        border-radius: 999px;
+        background-color: var(--surface-alt);
+        border: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        color: var(--accent);
+        margin-block-end: 1.1rem;
+      }
+
+      .hero h1 {
+        font-size: clamp(2.15rem, 4.4vw, 3.35rem);
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+        margin-block-end: 1.1rem;
+      }
+
+      .hero-sub {
+        font-size: 1.12rem;
+        color: var(--muted);
+        max-inline-size: 58ch;
+        margin-block-end: 1.65rem;
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.85rem;
+        margin-block-end: 1.35rem;
+      }
+
+      .clone-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        background-color: var(--code-bg);
+        color: var(--code-text);
+        border: 1px solid var(--code-border);
+        border-radius: var(--radius-md);
+        padding: 0.45rem 0.55rem 0.45rem 1rem;
+        color-scheme: dark;
+      }
+
+      .clone-bar code {
+        overflow-x: auto;
+        white-space: nowrap;
+        font-size: 0.85rem;
+      }
+
+      .copy-btn {
+        min-block-size: 36px;
+        min-inline-size: 72px;
+        padding: 0.35rem 0.8rem;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        background-color: #1e293b;
+        color: #f8fafc;
+        font-family: var(--font-sans);
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .copy-btn:hover {
+        border-color: var(--code-accent);
+      }
+
+      .pipeline-card {
+        background-color: var(--code-bg);
+        color: var(--code-text);
+        border: 1px solid var(--code-border);
+        border-radius: var(--radius-lg);
+        padding: 1.25rem;
+        color-scheme: dark;
+        box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22);
+      }
+
+      @supports (corner-shape: squircle) {
+        .pipeline-card, .card {
+          corner-shape: squircle;
+        }
+      }
+
+      .pipeline-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-block-end: 1rem;
+      }
+
+      .tab-btn {
+        min-block-size: 36px;
+        padding: 0.35rem 0.72rem;
+        border-radius: 8px;
+        border: 1px solid #28354d;
+        background-color: #131a28;
+        color: #cbd5e1;
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+
+      .tab-btn[aria-selected="true"] {
+        background-color: #113a39;
+        border-color: #4fd1c5;
+        color: #f0fdfa;
+      }
+
+      .pipeline-panel {
+        border-top: 1px solid #1e293b;
+        padding-block-start: 1rem;
+      }
+
+      .pipeline-panel h2 {
+        font-size: 1.05rem;
+        color: var(--code-accent);
+        margin-block-end: 0.4rem;
+      }
+
+      .pipeline-panel p {
+        color: #cbd5e1;
+        font-size: 0.94rem;
+        margin-block-end: 0.85rem;
+      }
+
+      .stats-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1rem;
+        margin-block: 1rem 3rem;
+      }
+
+      @media (max-width: 780px) {
+        .stats-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .stat-box {
+        background-color: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 1.15rem;
+      }
+
+      .stat-val {
+        font-family: var(--font-mono);
+        font-size: 1.55rem;
+        font-weight: 700;
+        color: var(--accent);
+        display: block;
+      }
+
+      .stat-lbl {
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+
+      .tos-banner {
+        background-color: var(--warn-bg);
+        border: 1px solid var(--warn-border);
+        color: var(--warn-text);
+        border-radius: var(--radius-md);
+        padding: 1rem 1.25rem;
+        margin-block-end: 3rem;
+        font-size: 0.94rem;
+      }
+
+      .section {
+        padding-block: 2.5rem;
+        border-top: 1px solid var(--border);
+      }
+
+      .section-head {
+        margin-block-end: 1.75rem;
+      }
+
+      .section-head h2 {
+        font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+        letter-spacing: -0.02em;
+        margin-block-end: 0.45rem;
+      }
+
+      .section-head p {
+        color: var(--muted);
+        max-inline-size: 65ch;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1.15rem;
+      }
+
+      @media (max-width: 900px) {
+        .grid-3 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 620px) {
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .card {
+        background-color: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 1.35rem;
+      }
+
+      .card h3 {
+        font-size: 1.08rem;
+        margin-block-end: 0.5rem;
+      }
+
+      .card p {
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background-color: var(--surface);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: start;
+        font-size: 0.94rem;
+      }
+
+      caption {
+        text-align: start;
+        padding: 0.9rem 1rem;
+        font-weight: 600;
+        border-block-end: 1px solid var(--border);
+        background-color: var(--surface-alt);
+      }
+
+      th, td {
+        padding: 0.85rem 1rem;
+        border-block-end: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      tbody tr:last-child td {
+        border-block-end: none;
+      }
+
+      .quickstart-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem;
+      }
+
+      @media (max-width: 820px) {
+        .quickstart-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-block-end: 0.5rem;
+      }
+
+      .faq-list {
+        display: grid;
+        gap: 0.75rem;
+      }
+
+      details {
+        background-color: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 0.9rem 1.15rem;
+      }
+
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        min-block-size: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        list-style: none;
+      }
+
+      summary::after {
+        content: "+";
+        font-family: var(--font-mono);
+        font-size: 1.15rem;
+        color: var(--accent);
+      }
+
+      details[open] summary::after {
+        content: "−";
+      }
+
+      details p {
+        margin-block-start: 0.75rem;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding-block: 2rem 3rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .footer-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.1rem;
+        list-style: none;
+        padding: 0;
+      }
+    }
+
+    @layer utilities {
+      .visually-hidden:where(:not(:focus-within, :active)) {
+        position: absolute !important;
+        clip-path: inset(50%) !important;
+        overflow: hidden !important;
+        width: 1px !important;
+        height: 1px !important;
+        margin: -1px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        white-space: nowrap !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="#top" class="brand">
+        <img src="docs/assets/logo.svg" alt="Hinge AI Wingman logo" width="36" height="36" fetchpriority="high">
+        <span>Hinge AI Wingman</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="#architecture">Architecture</a></li>
+          <li><a href="#platforms">FLAG_SECURE Matrix</a></li>
+          <li><a href="#quickstart">Quick Start</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="llms.txt">llms.txt</a></li>
+          <li><a class="btn btn-primary" href="https://github.com/omnivo/hinge-ai-wingman">GitHub Repo</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="container">
+    <section class="hero" id="top">
+      <div>
+        <span class="eyebrow">MIT Open Source · Python 3.11+ · Android ADB</span>
+        <h1>An Android Vision Agent That Drives the Real Hinge App.</h1>
+        <p class="hero-sub">
+          Not a prompt-paste wrapper or brittle private-API script. Hinge AI Wingman operates the official Hinge Android app on an emulator using non-root <code>FLAG_SECURE</code> window capture, <code>$0</code> UIAutomator XML gating, CV heart targeting, and Claude Vision or local Ollama.
+        </p>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/omnivo/hinge-ai-wingman">View on GitHub</a>
+          <a class="btn" href="#quickstart">Quick Start</a>
+          <a class="btn" href="https://github.com/omnivo/hinge-ai-wingman/blob/main/AGENTS.md">AGENTS.md Setup</a>
+        </div>
+
+        <div class="clone-bar">
+          <code id="clone-cmd">git clone https://github.com/omnivo/hinge-ai-wingman.git</code>
+          <button type="button" class="copy-btn" data-copy-target="clone-cmd" aria-label="Copy git clone command">Copy</button>
+        </div>
+      </div>
+
+      <div class="pipeline-card" aria-label="Interactive pipeline walkthrough">
+        <div class="pipeline-tabs" role="tablist" aria-label="Agent pipeline stages">
+          <button type="button" class="tab-btn" role="tab" id="tab-1" aria-selected="true" aria-controls="panel-1">1. $0 XML Gate</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-2" aria-selected="false" aria-controls="panel-2">2. FLAG_SECURE</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-3" aria-selected="false" aria-controls="panel-3">3. 5x Banter</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-4" aria-selected="false" aria-controls="panel-4">4. CV Actuation</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-5" aria-selected="false" aria-controls="panel-5">5. Match Memory</button>
+        </div>
+
+        <div class="pipeline-panel" role="tabpanel" id="panel-1" aria-labelledby="tab-1">
+          <h2>$0 UIAutomator XML Pre-Filtering</h2>
+          <p>Before spending any vision tokens, <code>adb shell uiautomator dump</code> skips inactive profiles, detects Hinge+ paywalls, and guards against double-texting.</p>
+          <pre role="region" aria-label="XML gating output" tabindex="0"><code>$ python -u main.py --continuous
+[xml] _is_paywall_screen() -> False ($0)
+[xml] _is_active_profile() -> "Active today" ($0)
+[hash] frame_0 md5 != last_frame0_hash (not duplicate)</code></pre>
+        </div>
+
+        <div class="pipeline-panel" role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden>
+          <h2>No-Root Desktop Window Capture</h2>
+          <p>Hinge sets <code>FLAG_SECURE</code>, turning <code>adb screencap</code> black. <code>wingman/adb.py</code> captures the emulator externally per OS and scales to <code>1080x2424</code>.</p>
+          <pre role="region" aria-label="Capture backend sample" tabindex="0"><code>macOS  -> Quartz CGWindowListCreateImage
+Win32  -> user32/gdi32 PrintWindow (ctypes)
+Linux  -> xdotool + ImageMagick import
+Frames -> 7 scrollable PNGs @ 1080x2424</code></pre>
+        </div>
+
+        <div class="pipeline-panel" role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden>
+          <h2>5-Candidate Ranking &amp; Voice Presets</h2>
+          <p>Forced structured tool calls brainstorm 5 non-generic lines across <code>voice/</code> rules (no plain compliments or dry interview questions) and pick the best winner.</p>
+          <pre role="region" aria-label="Judge output sample" tabindex="0"><code>decision: like (high) [tease]
+target_frame: 3 | target_heart_position: upper
+message_candidates: 5 ranked (35-95 chars ASCII)
+winner: "bold take on coffee. mine's better tbh"</code></pre>
+        </div>
+
+        <div class="pipeline-panel" role="tabpanel" id="panel-4" aria-labelledby="tab-4" hidden>
+          <h2>CV Scroll-Back &amp; Pixel-Verified Typing</h2>
+          <p>Scrolls back to <code>target_frame</code> via <code>36x64</code> thumbnail MSE, matches the exact heart with <code>heart_template.png</code>, and polls text pixels before sending.</p>
+          <pre role="region" aria-label="Vision actuation output" tabindex="0"><code>[scroll] frame 6 -> frame 3 (MSE dist &lt; 120.0)
+[vision] find_all_hearts() -> (938, 1142) [upper]
+[adb] log-normal typing + comment_field_text_pixels() OK
+[tap] Send Like pill (687, 1488)</code></pre>
+        </div>
+
+        <div class="pipeline-panel" role="tabpanel" id="panel-5" aria-labelledby="tab-5" hidden>
+          <h2>$0 Matches Watcher, Hinglish &amp; IG Handoff</h2>
+          <p><code>wingman/chat.py</code> watches <code>"Your turn"</code> every 60s at <code>$0</code>, builds per-match <code>persona.json</code>, mirrors English or Hinglish, and shares IG at turns <code>10–15</code>.</p>
+          <pre role="region" aria-label="Match chat watcher output" tabindex="0"><code>[watch] checked Matches ($0 XML) -> 1 "Your turn"
+[guard] last_sender == "her" (no double-text)
+[persona] matches/alex/persona.json updated
+[handoff] turns=12 within [10..15] -> smooth IG transition</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip" aria-label="Key technical metrics">
+      <div class="stat-box">
+        <span class="stat-val">$0</span>
+        <span class="stat-lbl">XML cost for active-status, paywall, and Matches polling</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val">3 OS</span>
+        <span class="stat-lbl">No-root <code>FLAG_SECURE</code> capture (macOS · Win · X11)</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val">5x</span>
+        <span class="stat-lbl">Ranked banter candidates per opener or reply</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val">24.5h</span>
+        <span class="stat-lbl">Autonomous <code>--continuous</code> Discover + Watch loop</span>
+      </div>
+    </section>
+
+    <aside class="tos-banner" aria-label="Terms of Service notice">
+      <strong>Research &amp; ToS Notice:</strong> Automating Hinge violates Hinge's Terms of Service and carries account suspension risk. Use a test account only, or use the standalone ToS-safe self-profile reviewer: <code>python -m wingman.scan_self</code>.
+    </aside>
+
+    <section class="section" id="architecture">
+      <div class="section-head">
+        <h2>Core Architecture</h2>
+        <p>Every subsystem separates cheap deterministic Android XML inspection from multimodal vision reasoning and computer-vision actuation.</p>
+      </div>
+
+      <div class="grid-3">
+        <article class="card">
+          <h3>No-Root <code>FLAG_SECURE</code> Capture</h3>
+          <p><code>wingman/adb.py</code> detects your host OS automatically and reads the unminimized Android emulator window directly via Quartz, Win32 <code>PrintWindow</code>, or X11 <code>xdotool</code> + ImageMagick.</p>
+        </article>
+        <article class="card">
+          <h3><code>$0</code> XML State Machine</h3>
+          <p><code>wingman/runner.py</code> filters inactive profiles, detects <code>"Out of free likes"</code> paywalls, and hashes cropped profile regions so duplicate frames never trigger repeat API calls.</p>
+        </article>
+        <article class="card">
+          <h3>CV Heart &amp; Input Verification</h3>
+          <p><code>wingman/vision.py</code> locates upper/lower photo hearts via cross-correlation, detects the dynamic peach <code>Send Like</code> pill, and verifies ADB keystrokes landed via pixel density.</p>
+        </article>
+        <article class="card">
+          <h3>Modular <code>voice/</code> &amp; <code>modes/</code></h3>
+          <p>Swap Discover rubrics (<code>example_lenient</code>, <code>example_strict</code>), verbatim <code>PREMADES</code>, and shared <code>MESSAGE_VOICE</code> / <code>CHAT_VOICE</code> modules without editing core code.</p>
+        </article>
+        <article class="card">
+          <h3>Per-Match Memory &amp; Hinglish</h3>
+          <p><code>wingman/chat.py</code> isolates <code>chat.md</code> from <code>dry_runs.md</code>, maintains <code>persona.json</code> (<code>topics_covered</code>, <code>next_hook</code>), mirrors English or Romanized Hindi, and hands off to Instagram.</p>
+        </article>
+        <article class="card">
+          <h3>Claude Vision, Ollama &amp; <code>scan_self</code></h3>
+          <p>Supports Anthropic prompt caching (plus <code>ANTHROPIC_BASE_URL</code> proxies), local/cloud Ollama (<code>qwen2.5-vl</code>), city rotation (<code>--rotate</code>), and <code>wingman.scan_self</code> profile audits.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="platforms">
+      <div class="section-head">
+        <h2>Cross-Platform <code>FLAG_SECURE</code> Matrix</h2>
+        <p>Unrooted Google Play system images return blank black PNGs on <code>adb exec-out screencap</code>. <code>wingman/adb.py</code> handles capture per OS automatically.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <caption>Supported desktop capture backends normalized to 1080x2424</caption>
+          <thead>
+            <tr>
+              <th scope="col">Platform</th>
+              <th scope="col">Capture Mechanism</th>
+              <th scope="col">Requirements</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>macOS</strong></td>
+              <td>Quartz <code>CGWindowListCreateImage</code></td>
+              <td><code>pyobjc-framework-quartz</code> + Screen Recording permission for Terminal/IDE; keep emulator unminimized.</td>
+            </tr>
+            <tr>
+              <td><strong>Windows</strong></td>
+              <td>Win32 <code>PrintWindow</code> via <code>ctypes</code></td>
+              <td>Built-in <code>user32</code>/<code>gdi32</code> (zero extra Python deps); keep emulator window unminimized.</td>
+            </tr>
+            <tr>
+              <td><strong>Ubuntu / Linux X11</strong></td>
+              <td><code>xdotool</code> + ImageMagick <code>import</code></td>
+              <td><code>sudo apt install xdotool imagemagick</code>; run under X11 or XWayland (<code>QT_QPA_PLATFORM=xcb</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>Rooted / Fallback</strong></td>
+              <td><code>adb exec-out screencap -p</code></td>
+              <td>Automatic fallback; requires rooted image with <code>DisableFlagSecure</code> on Hinge.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="quickstart">
+      <div class="section-head">
+        <h2>Quick Start &amp; Commands</h2>
+        <p>Requires Python 3.11+, Android Studio Emulator (Pixel 9/10 API 34 Google Play @ <code>1080x2424</code>), and an Anthropic API key or Ollama.</p>
+      </div>
+
+      <div class="quickstart-grid">
+        <div>
+          <div class="code-head">
+            <h3 id="qs-install-title">1. Install &amp; Configure (macOS / Linux)</h3>
+            <button type="button" class="copy-btn" data-copy-target="qs-install-code" aria-label="Copy install commands">Copy</button>
+          </div>
+          <pre role="region" aria-labelledby="qs-install-title" tabindex="0"><code id="qs-install-code">git clone https://github.com/omnivo/hinge-ai-wingman.git
+cd hinge-ai-wingman
+uv venv &amp;&amp; source .venv/bin/activate
+uv pip install -r requirements.txt
+cp .env.example .env
+cp personas/example.json personas/myname.json
+pytest -v</code></pre>
+        </div>
+
+        <div>
+          <div class="code-head">
+            <h3 id="qs-run-title">2. Run Modes (Self-Audit, Chat, Continuous)</h3>
+            <button type="button" class="copy-btn" data-copy-target="qs-run-code" aria-label="Copy run commands">Copy</button>
+          </div>
+          <pre role="region" aria-labelledby="qs-run-title" tabindex="0"><code id="qs-run-code"># ToS-safe audit of your own Hinge profile
+python -m wingman.scan_self
+
+# Preview Matches replies without sending
+python -u chat.py --dry-run
+
+# Unified Discover + 24.5h $0 Matches watcher
+python -u main.py --continuous</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="section-head">
+        <h2>Frequently Asked Questions</h2>
+        <p>Technical details on capture, cost control, safety, and local models.</p>
+      </div>
+
+      <div class="faq-list">
+        <details name="faq" open>
+          <summary>How does it bypass Hinge's black-screen screenshot block (FLAG_SECURE)?</summary>
+          <p>Instead of requiring root or Xposed, <code>wingman/adb.py</code> captures the Android emulator window from the desktop compositor on macOS (Quartz), Windows (<code>PrintWindow</code>), and Linux X11 (<code>xdotool</code> + ImageMagick <code>import</code>), then scales frames to <code>1080x2424</code>.</p>
+        </details>
+        <details name="faq">
+          <summary>How does it save API costs during 24.5-hour continuous runs?</summary>
+          <p><code>Active today</code>/<code>Active now</code> filtering, Hinge+ paywall detection, Matches notification checks, and 60-second Matches polling all run locally via <code>adb shell uiautomator dump</code> at <code>$0</code> API cost. Vision models only run when a viable Discover profile or new <code>"Your turn"</code> message needs a reply.</p>
+        </details>
+        <details name="faq">
+          <summary>How does it prevent double-texting matches?</summary>
+          <p><code>wingman/chat.py</code> filters Hinge's <code>"Your turn"</code> bucket and inspects bubble <code>content-desc</code> strings in Android XML (<code>"You: ..."</code> vs <code>"&lt;Name&gt; : ..."</code>), aborting immediately if <code>last_sender == "me"</code>. Dry runs are logged to <code>dry_runs.md</code> and excluded from turn counts.</p>
+        </details>
+        <details name="faq">
+          <summary>Does it work completely offline with local LLMs?</summary>
+          <p>Yes. Set <code>JUDGE_BACKEND = "ollama"</code> in <code>wingman/config.py</code> and install <code>ollama&gt;=0.4.0</code> to run Discover judging locally with <code>qwen2.5-vl</code> or <code>llama3.2-vision</code> via <code>wingman/judge_ollama.py</code>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <div class="footer-row">
+      <p>MIT License · Copyright (c) 2026 Om Swarup Pani</p>
+      <ul class="footer-links" role="list">
+        <li><a href="https://github.com/omnivo/hinge-ai-wingman">GitHub</a></li>
+        <li><a href="https://github.com/omnivo/hinge-ai-wingman/blob/main/README.md">README</a></li>
+        <li><a href="https://github.com/omnivo/hinge-ai-wingman/blob/main/AGENTS.md">AGENTS.md</a></li>
+        <li><a href="llms.txt">llms.txt</a></li>
+        <li><a href="https://github.com/omnivo/hinge-ai-wingman/blob/main/SECURITY.md">Security</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    const announcer = document.getElementById('live-announcer');
+
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = document.getElementById(btn.dataset.copyTarget);
+        if (!target) return;
+        try {
+          await navigator.clipboard.writeText(target.textContent.trim());
+          const orig = btn.textContent;
+          btn.textContent = 'Copied';
+          if (announcer) announcer.textContent = 'Copied command to clipboard.';
+          setTimeout(() => { btn.textContent = orig; }, 1600);
+        } catch {
+          if (announcer) announcer.textContent = 'Copy failed. Select and copy manually.';
+        }
+      });
+    });
+
+    const tabs = Array.from(document.querySelectorAll('.tab-btn'));
+    const panels = Array.from(document.querySelectorAll('.pipeline-panel'));
+
+    const activateTab = (tab) => {
+      tabs.forEach((t) => {
+        const active = t === tab;
+        t.setAttribute('aria-selected', String(active));
+        t.tabIndex = active ? 0 : -1;
+      });
+      const targetId = tab.getAttribute('aria-controls');
+      panels.forEach((p) => {
+        p.hidden = p.id !== targetId;
+      });
+    };
+
+    tabs.forEach((tab, idx) => {
+      tab.tabIndex = idx === 0 ? 0 : -1;
+      tab.addEventListener('click', () => activateTab(tab));
+      tab.addEventListener('keydown', (e) => {
+        let nextIdx = null;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        if (nextIdx !== null) {
+          e.preventDefault();
+          tabs[nextIdx].focus();
+          activateTab(tabs[nextIdx]);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
